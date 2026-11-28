@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const url = process.env.GAME_URL || "https://mute-tree-13ba.masshun.workers.dev/?smoke=v65";
+const url = process.env.GAME_URL || "https://mute-tree-13ba.masshun.workers.dev/?smoke=v75";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
 const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
@@ -64,7 +64,7 @@ try {
     throw new Error("Game navigation did not initialize. state=" + JSON.stringify(domState) + " pageErrors=" + JSON.stringify(pageErrors) + " consoleErrors=" + JSON.stringify(consoleErrors) + " htmlStart=" + html.slice(0, 1200));
   }
   const build = await page.locator("html").getAttribute("data-game-build");
-  if (build !== "v74-20261129") throw new Error("Wrong live build: " + build);
+  if (build !== "v75-20261129") throw new Error("Wrong live build: " + build);
 
   const navLabels = await page.locator("#gameNav button").allTextContents();
   if (navLabels.some(label => /キャラクター|装備/.test(label))) throw new Error("Character/equipment navigation buttons remain: " + navLabels.join(", "));
@@ -100,6 +100,18 @@ try {
   const resumedState = await page.evaluate(() => ({ login: getComputedStyle(document.getElementById("loginPage")).display, adventure: getComputedStyle(document.getElementById("adventurePage")).display }));
   if (resumedState.login !== "none" || resumedState.adventure === "none") throw new Error("Existing session did not bypass login: " + JSON.stringify(resumedState));
 
+  const battleModeControls = await page.evaluate(() => {
+    const containers = [...document.querySelectorAll("#battleModeTools")];
+    const selects = [...document.querySelectorAll("#battleModeSelect")];
+    return { containers: containers.length, selectors: selects.length, visible: selects[0] ? getComputedStyle(selects[0]).display !== "none" : false };
+  });
+  if (battleModeControls.containers !== 1 || battleModeControls.selectors !== 1 || !battleModeControls.visible) {
+    throw new Error("Battle mode selector is duplicated or missing: " + JSON.stringify(battleModeControls));
+  }
+  await page.locator("#battleModeSelect").selectOption("command");
+  if (await page.locator("#battleModeSelect").inputValue() !== "command") throw new Error("Battle mode selector did not accept command mode.");
+
+
   const rareEncounter = await page.evaluate(() => {
     if (typeof window.spawn !== "function") return { available: false };
     const difficulty = document.getElementById("diff");
@@ -126,7 +138,8 @@ try {
   if (pageErrors.length) throw new Error("Browser runtime errors: " + pageErrors.join(" | "));
   console.log("PASS: battle skill loadout is inside the Skills page and absent from Adventure.");
   console.log("PASS: Adventure contains character, equipment, and a bottom logout button.");
-  console.log("PASS: existing login routing works and live build marker is v74-20261129.");
+  console.log("PASS: exactly one battle mode selector is rendered and accepts Auto/Command mode.");
+  console.log("PASS: existing login routing works and live build marker is v75-20261129.");
 } finally {
   await browser.close();
 }
