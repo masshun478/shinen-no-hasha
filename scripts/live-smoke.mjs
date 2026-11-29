@@ -140,10 +140,13 @@ try {
     const hiddenBeforeUnlock = ![...difficulty.options].some(option => option.value === "？？？");
     const before = document.getElementById("enemy")?.textContent || "";
     const originalAlert = window.alert;
+    const originalBattleId = onlineBattleId;
     window.alert = () => {};
+    onlineBattleId = "smoke-pending-room";
     difficulty.value = "？？？";
     window.spawn();
     window.alert = originalAlert;
+    onlineBattleId = originalBattleId;
     const soloBlocked = before === (document.getElementById("enemy")?.textContent || "");
     team[0].unlockedMystery = true;
     render();
