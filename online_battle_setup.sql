@@ -78,7 +78,7 @@ begin
   on conflict (battle_id,user_id) do update
     set left_at=null, player_name=excluded.player_name, character=excluded.character;
   select count(*) into v_count from public.online_battle_members where battle_id=v_battle.id and left_at is null;
-  if v_count >= 5 then
+  if v_count >= 5 or now() >= v_battle.created_at + interval '30 seconds' then
     update public.online_battles set status='active', started_at=coalesce(started_at,now()), updated_at=now()
      where id=v_battle.id and status='recruiting' returning * into v_battle;
   end if;
@@ -102,7 +102,7 @@ begin
   if not exists(select 1 from public.online_battle_members where battle_id=p_battle_id and user_id=auth.uid() and left_at is null)
     then raise exception 'この募集への参加者ではありません'; end if;
   select count(*) into v_count from public.online_battle_members where battle_id=p_battle_id and left_at is null;
-  if v_battle.status='recruiting' and v_count>=5 then
+  if v_battle.status='recruiting' and (v_count>=5 or now() >= v_battle.created_at + interval '30 seconds') then
     update public.online_battles set status='active',started_at=coalesce(started_at,now()),updated_at=now()
       where id=p_battle_id returning * into v_battle;
   end if;
