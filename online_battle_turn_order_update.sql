@@ -291,7 +291,7 @@ grant execute on function public.join_online_battle(text,text,jsonb,jsonb) to au
 -- Generate the online battle enemy on the database
 drop function if exists public.join_online_battle(text,text,jsonb,jsonb);
 create or replace function public.join_online_battle(
-  p_difficulty text,p_player_name text,p_character jsonb
+  p_difficulty text,p_player_name text,p_character jsonb,p_enemy jsonb
 ) returns jsonb
 language plpgsql security definer set search_path=public,auth
 as $$
@@ -329,7 +329,7 @@ begin
     'luck',greatest(0,coalesce(nullif(v_saved_stats->>'luck','')::numeric,0))
   );
 
-  if p_difficulty not in ('最弱','弱','普通','強','激強','最強') then
+  if p_difficulty not in ('最弱','弱','普通','強','激強','最強','？？？') then
     raise exception '難易度が正しくありません';
   end if;
   -- Serialize joins per account and ignore completed historical memberships.
@@ -346,10 +346,17 @@ begin
   perform pg_advisory_xact_lock(hashtext('online-battle-'||p_difficulty));
   select b.* into v_battle from public.online_battles b
    where b.difficulty=p_difficulty and b.status='recruiting'
-     and b.created_at>now()-interval '30 seconds'
      and (select count(*) from public.online_battle_members m where m.battle_id=b.id and m.left_at is null)<5
    order by b.created_at asc limit 1 for update;
   if not found then
+    if p_difficulty='？？？' then
+      if coalesce((v_saved_stats->>'unlockedMystery')::boolean,false) is not true then
+        raise exception '難易度［？？？］は未解放です';
+      end if;
+      v_enemy:=jsonb_build_object('name','虚無を統べる超越者・アビスエンペラー','emoji','👁️‍🗨️',
+        'hp',150000000,'max',150000000,'atk',250000,'xp',25000000,'gold',25000000,
+        'drop','虚空王の冠','diff','？？？','rare',true);
+    else
     v_catalog:=case p_difficulty
       when '最弱' then '[["ぷちスライム","🟢",35,5,10,5],["野ネズミ","🐭",28,7,12,6],["ひよこ魔","🐣",40,4,10,4]]'::jsonb
       when '弱' then '[["ゴブリン","👺",100,13,35,20],["森の狼","🐺",85,17,38,22],["毒キノコ","🍄",120,10,40,25]]'::jsonb
@@ -376,6 +383,7 @@ begin
         'drop',case when jsonb_array_length(v_pick)>6 then v_pick->>6 else null end,
         'diff',p_difficulty,'rare',false);
     end if;
+    end if;
     insert into public.online_battles(difficulty,enemy,enemy_hp,enemy_max_hp)
     values(p_difficulty,v_enemy,(v_enemy->>'hp')::numeric,(v_enemy->>'max')::numeric)
     returning * into v_battle;
@@ -386,13 +394,13 @@ begin
   on conflict(battle_id,user_id) do update
     set left_at=null,player_name=excluded.player_name,character=excluded.character,hp=excluded.hp,max_hp=excluded.max_hp;
   select count(*) into v_count from public.online_battle_members where battle_id=v_battle.id and left_at is null;
-  if v_count>=5 or v_battle.created_at<=now()-interval '30 seconds' then
+  if v_count>=5 then
     update public.online_battles set status='active',started_at=coalesce(started_at,now()),updated_at=now()
      where id=v_battle.id and status='recruiting' returning * into v_battle;
   end if;
   return jsonb_build_object('battle',to_jsonb(v_battle),'count',v_count);
 end $$;
-grant execute on function public.join_online_battle(text,text,jsonb) to authenticated;
+grant execute on function public.join_online_battle(text,text,jsonb,jsonb) to authenticated;
 
 
 -- Idempotent per-player reward claim for completed online battles.
