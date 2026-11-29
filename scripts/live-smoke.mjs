@@ -135,6 +135,34 @@ try {
     throw new Error("Rare encounter presentation failed: " + JSON.stringify(rareEncounter));
   }
 
+  const mysteryBoss = await page.evaluate(() => {
+    const difficulty = document.getElementById("diff");
+    const hiddenBeforeUnlock = ![...difficulty.options].some(option => option.value === "？？？");
+    const before = document.getElementById("enemy")?.textContent || "";
+    const originalAlert = window.alert;
+    window.alert = () => {};
+    difficulty.value = "？？？";
+    window.spawn();
+    window.alert = originalAlert;
+    const soloBlocked = before === (document.getElementById("enemy")?.textContent || "");
+    team[0].unlockedMystery = true;
+    render();
+    const visibleAfterUnlock = [...difficulty.options].some(option => option.value === "？？？");
+    const boss = createOnlineEnemy("？？？");
+    return {
+      hiddenBeforeUnlock,
+      soloBlocked,
+      visibleAfterUnlock,
+      bossHp: boss.hp,
+      bossAttack: boss.atk,
+      bossRare: boss.rare
+    };
+  });
+  if (!mysteryBoss.hiddenBeforeUnlock || !mysteryBoss.soloBlocked || !mysteryBoss.visibleAfterUnlock ||
+      mysteryBoss.bossHp !== 150000000 || mysteryBoss.bossAttack !== 250000 || !mysteryBoss.bossRare) {
+    throw new Error("Mystery boss unlock / solo restriction failed: " + JSON.stringify(mysteryBoss));
+  }
+
   if (pageErrors.length) throw new Error("Browser runtime errors: " + pageErrors.join(" | "));
   console.log("PASS: battle skill loadout is inside the Skills page and absent from Adventure.");
   console.log("PASS: Adventure contains character, equipment, and a bottom logout button.");
