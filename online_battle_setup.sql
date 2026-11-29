@@ -66,7 +66,7 @@ begin
   on conflict (battle_id,user_id) do update
     set left_at=null, player_name=excluded.player_name, character=excluded.character;
   select count(*) into v_count from public.online_battle_members where battle_id=v_battle.id and left_at is null;
-  if v_count >= 5 or v_battle.created_at <= now() - interval '30 seconds' then
+  if v_count >= 5 then
     update public.online_battles set status='active', started_at=coalesce(started_at,now()), updated_at=now()
      where id=v_battle.id and status='recruiting' returning * into v_battle;
   end if;
