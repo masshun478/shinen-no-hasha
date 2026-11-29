@@ -43,8 +43,19 @@ declare
   v_uid uuid := auth.uid();
   v_battle public.online_battles%rowtype;
   v_count integer;
+  v_enemy jsonb := p_enemy;
+  v_saved_stats jsonb;
 begin
   if v_uid is null then raise exception 'ログインが必要です'; end if;
+  if p_difficulty='？？？' then
+    select c.stats into v_saved_stats from public.characters c where c.owner_id=v_uid limit 1;
+    if coalesce((v_saved_stats->>'unlockedMystery')::boolean,false) is not true then
+      raise exception '難易度［？？？］は未解放です';
+    end if;
+    v_enemy:=jsonb_build_object('name','虚無を統べる超越者・アビスエンペラー','emoji','👁️‍🗨️',
+      'hp',150000000,'max',150000000,'atk',250000,'xp',25000000,'gold',25000000,
+      'drop','虚空王の冠','diff','？？？','rare',true);
+  end if;
   perform pg_advisory_xact_lock(hashtext('online-battle-' || p_difficulty));
   select b.* into v_battle
     from public.online_battles b
@@ -55,7 +66,7 @@ begin
    limit 1 for update;
   if not found then
     insert into public.online_battles(difficulty, enemy, enemy_hp, enemy_max_hp)
-    values (p_difficulty, p_enemy, (p_enemy->>'hp')::numeric, (p_enemy->>'max')::numeric)
+    values (p_difficulty, v_enemy, (v_enemy->>'hp')::numeric, (v_enemy->>'max')::numeric)
     returning * into v_battle;
   end if;
   insert into public.online_battle_members(battle_id,user_id,player_name,character,hp,max_hp)
