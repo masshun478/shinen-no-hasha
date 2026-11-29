@@ -33,6 +33,8 @@ alter table public.online_battle_members enable row level security;
 revoke all on public.online_battles from anon, authenticated;
 revoke all on public.online_battle_members from anon, authenticated;
 
+drop function if exists public.join_online_battle(text,text,jsonb);
+
 create or replace function public.join_online_battle(p_difficulty text, p_player_name text, p_character jsonb, p_enemy jsonb)
 returns jsonb
 language plpgsql
