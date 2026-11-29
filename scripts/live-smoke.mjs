@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const url = process.env.GAME_URL || "https://mute-tree-13ba.masshun.workers.dev/?smoke=v77";
+const url = process.env.GAME_URL || "https://mute-tree-13ba.masshun.workers.dev/?smoke=v78";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
 const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
@@ -64,7 +64,7 @@ try {
     throw new Error("Game navigation did not initialize. state=" + JSON.stringify(domState) + " pageErrors=" + JSON.stringify(pageErrors) + " consoleErrors=" + JSON.stringify(consoleErrors) + " htmlStart=" + html.slice(0, 1200));
   }
   const build = await page.locator("html").getAttribute("data-game-build");
-  if (build !== "v77-20261129") throw new Error("Wrong live build: " + build);
+  if (build !== "v78-20261129") throw new Error("Wrong live build: " + build);
 
   const navLabels = await page.locator("#gameNav button").allTextContents();
   if (navLabels.some(label => /キャラクター|装備/.test(label))) throw new Error("Character/equipment navigation buttons remain: " + navLabels.join(", "));
@@ -167,7 +167,7 @@ try {
   console.log("PASS: battle skill loadout is inside the Skills page and absent from Adventure.");
   console.log("PASS: Adventure contains character, equipment, and a bottom logout button.");
   console.log("PASS: exactly one battle mode selector is rendered and accepts Auto/Command mode.");
-  console.log("PASS: existing login routing works and live build marker is v77-20261129.");
+  console.log("PASS: existing login routing works and live build marker is v78-20261129.");
 } finally {
   await browser.close();
 }
