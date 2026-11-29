@@ -289,6 +289,7 @@ grant execute on function public.join_online_battle(text,text,jsonb,jsonb) to au
 
 
 -- Generate the online battle enemy on the database
+drop function if exists public.join_online_battle(text,text,jsonb);
 drop function if exists public.join_online_battle(text,text,jsonb,jsonb);
 create or replace function public.join_online_battle(
   p_difficulty text,p_player_name text,p_character jsonb,p_enemy jsonb
