@@ -50,7 +50,6 @@ begin
     from public.online_battles b
    where b.difficulty = p_difficulty
      and b.status = 'recruiting'
-     and b.created_at > now() - interval '30 seconds'
      and (select count(*) from public.online_battle_members m where m.battle_id=b.id and m.left_at is null) < 5
    order by b.created_at asc
    limit 1 for update;
