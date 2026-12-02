@@ -24,8 +24,11 @@ jobs:
           node-version: "20"
       - name: Validate Worker and feature module syntax
         run: |
-          node --input-type=module --check < worker.js
           node --input-type=module --check < deep-legacy.js
+          if ! node --input-type=module --check < worker.js > /tmp/worker-syntax.log 2>&1; then
+            grep -E "SyntaxError|Unexpected token|Invalid or unexpected" /tmp/worker-syntax.log | tail -n 5
+            exit 1
+          fi
           echo "Worker and Deep Legacy syntax OK"
       - name: Validate Cloudflare Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run
