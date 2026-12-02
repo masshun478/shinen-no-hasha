@@ -327,3 +327,5 @@ grant execute on function public.deep_legacy_auction_buy(bigint) to authenticate
 grant execute on function public.deep_legacy_claim_auction_earnings() to authenticated;
 grant execute on function public.deep_legacy_rankings() to authenticated;
 grant select on public.deep_legacy_state,public.deep_legacy_auctions to authenticated;
+
+-- All gameplay mutations are transactional and scoped to auth.uid().
