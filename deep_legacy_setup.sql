@@ -201,7 +201,7 @@ begin
 end $$;
 
 create or replace function public.deep_legacy_abyss_exchange(p_reward text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $exchange$
 declare
   v_uid uuid:=auth.uid();
   v_state public.deep_legacy_state;
@@ -230,7 +230,7 @@ begin
   update public.deep_legacy_state set abyss_shards=abyss_shards-v_cost,updated_at=now() where owner_id=v_uid returning * into v_state;
   update public.characters set equipment=jsonb_set(coalesce(equipment,'{}'::jsonb),'{bag}',coalesce(equipment->'bag','[]'::jsonb)||jsonb_build_array(v_item),true),updated_at=now() where owner_id=v_uid;
   return jsonb_build_object('state',to_jsonb(v_state),'item',v_item,'cost',v_cost);
-end $;
+end $exchange$;
 
 create or replace function public.deep_legacy_auction_list(p_item jsonb,p_price bigint)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
