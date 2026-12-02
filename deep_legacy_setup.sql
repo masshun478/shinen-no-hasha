@@ -299,7 +299,7 @@ begin
   update public.characters set gold=gold+v_amount,updated_at=now() where owner_id=v_uid;
   update public.deep_legacy_state set auction_earnings=0,updated_at=now() where owner_id=v_uid returning * into v_state;
   return jsonb_build_object('state',to_jsonb(v_state),'gold',v_char.gold+v_amount,'claimed',v_amount);
-end $;
+end $claim$;
 
 create or replace function public.deep_legacy_rankings()
 returns table(player_name text,castle_level integer,abyss_best_floor integer,forge_total integer,relic_total integer)
