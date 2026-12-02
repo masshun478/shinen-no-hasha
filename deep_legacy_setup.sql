@@ -10,10 +10,14 @@ create table if not exists public.deep_legacy_state (
   abyss_best_floor integer not null default 0,
   abyss_shards bigint not null default 0,
   auction_earnings bigint not null default 0,
+  auction_sales bigint not null default 0,
+  auction_volume bigint not null default 0,
   updated_at timestamptz not null default now()
 );
 
 alter table public.deep_legacy_state add column if not exists auction_earnings bigint not null default 0;
+alter table public.deep_legacy_state add column if not exists auction_sales bigint not null default 0;
+alter table public.deep_legacy_state add column if not exists auction_volume bigint not null default 0;
 
 create table if not exists public.deep_legacy_auctions (
   id bigint generated always as identity primary key,
@@ -278,7 +282,7 @@ begin
     equipment=jsonb_set(coalesce(equipment,'{}'::jsonb),'{bag}',coalesce(equipment->'bag','[]'::jsonb)||jsonb_build_array(v_listing.item),true),
     updated_at=now() where owner_id=v_uid;
   insert into public.deep_legacy_state(owner_id) values(v_listing.seller_id) on conflict(owner_id) do nothing;
-  update public.deep_legacy_state set auction_earnings=auction_earnings+v_net,updated_at=now() where owner_id=v_listing.seller_id;
+  update public.deep_legacy_state set auction_earnings=auction_earnings+v_net,auction_sales=auction_sales+1,auction_volume=auction_volume+v_listing.price,updated_at=now() where owner_id=v_listing.seller_id;
   update public.deep_legacy_auctions set status='sold',buyer_id=v_uid where id=p_listing_id;
   return jsonb_build_object('listing_id',p_listing_id,'price',v_listing.price,'seller_received',v_net,'fee',v_listing.price-v_net,'item',v_listing.item);
 end $$;
@@ -316,6 +320,16 @@ language sql stable security definer set search_path = public, pg_temp as $$
   limit 100
 $$;
 
+create or replace function public.deep_legacy_auction_rankings()
+returns table(player_name text,auction_sales bigint,auction_volume bigint)
+language sql stable security definer set search_path = public, pg_temp as $
+  select coalesce(p.player_name,'冒険者'),s.auction_sales,s.auction_volume
+  from public.deep_legacy_state s
+  left join public.profiles p on p.id=s.owner_id
+  order by s.auction_volume desc,s.auction_sales desc
+  limit 100
+$;
+
 grant execute on function public.deep_legacy_get_state() to authenticated;
 grant execute on function public.deep_legacy_forge(text) to authenticated;
 grant execute on function public.deep_legacy_relic_draw() to authenticated;
@@ -326,6 +340,7 @@ grant execute on function public.deep_legacy_auction_list(jsonb,bigint) to authe
 grant execute on function public.deep_legacy_auction_buy(bigint) to authenticated;
 grant execute on function public.deep_legacy_claim_auction_earnings() to authenticated;
 grant execute on function public.deep_legacy_rankings() to authenticated;
+grant execute on function public.deep_legacy_auction_rankings() to authenticated;
 grant select on public.deep_legacy_state,public.deep_legacy_auctions to authenticated;
 
 -- All gameplay mutations are transactional and scoped to auth.uid().
