@@ -9,6 +9,7 @@ create table if not exists public.deep_legacy_state (
   facilities jsonb not null default '{"training":0,"laboratory":0,"treasury":0,"abyss_gate":0,"arena":0}'::jsonb,
   abyss_best_floor integer not null default 0,
   abyss_shards bigint not null default 0,
+  auction_earnings bigint not null default 0,
   updated_at timestamptz not null default now()
 );
 
@@ -261,7 +262,6 @@ declare
   v_uid uuid:=auth.uid();
   v_listing public.deep_legacy_auctions;
   v_buyer public.characters;
-  v_seller public.characters;
   v_net bigint;
 begin
   if v_uid is null then raise exception 'ログインしてください'; end if;
@@ -271,16 +271,35 @@ begin
   select * into v_buyer from public.characters where owner_id=v_uid for update;
   if not found then raise exception '購入者キャラクターが見つかりません'; end if;
   if coalesce(v_buyer.gold,0)<v_listing.price then raise exception '所持金が足りません'; end if;
-  select * into v_seller from public.characters where owner_id=v_listing.seller_id for update;
-  if not found then raise exception '出品者キャラクターが見つかりません'; end if;
   v_net:=floor(v_listing.price*0.95);
   update public.characters set gold=gold-v_listing.price,
     equipment=jsonb_set(coalesce(equipment,'{}'::jsonb),'{bag}',coalesce(equipment->'bag','[]'::jsonb)||jsonb_build_array(v_listing.item),true),
     updated_at=now() where owner_id=v_uid;
-  update public.characters set gold=gold+v_net,updated_at=now() where owner_id=v_listing.seller_id;
+  insert into public.deep_legacy_state(owner_id) values(v_listing.seller_id) on conflict(owner_id) do nothing;
+  update public.deep_legacy_state set auction_earnings=auction_earnings+v_net,updated_at=now() where owner_id=v_listing.seller_id;
   update public.deep_legacy_auctions set status='sold',buyer_id=v_uid where id=p_listing_id;
   return jsonb_build_object('listing_id',p_listing_id,'price',v_listing.price,'seller_received',v_net,'fee',v_listing.price-v_net,'item',v_listing.item);
 end $$;
+
+create or replace function public.deep_legacy_claim_auction_earnings()
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $
+declare
+  v_uid uuid:=auth.uid();
+  v_state public.deep_legacy_state;
+  v_char public.characters;
+  v_amount bigint;
+begin
+  if v_uid is null then raise exception 'ログインしてください'; end if;
+  select * into v_state from public.deep_legacy_state where owner_id=v_uid for update;
+  if not found then raise exception '売上金はありません'; end if;
+  v_amount:=v_state.auction_earnings;
+  if v_amount<=0 then raise exception '受け取れる売上金はありません'; end if;
+  select * into v_char from public.characters where owner_id=v_uid for update;
+  if not found then raise exception 'キャラクターが見つかりません'; end if;
+  update public.characters set gold=gold+v_amount,updated_at=now() where owner_id=v_uid;
+  update public.deep_legacy_state set auction_earnings=0,updated_at=now() where owner_id=v_uid returning * into v_state;
+  return jsonb_build_object('state',to_jsonb(v_state),'gold',v_char.gold+v_amount,'claimed',v_amount);
+end $;
 
 create or replace function public.deep_legacy_rankings()
 returns table(player_name text,castle_level integer,abyss_best_floor integer,forge_total integer,relic_total integer)
@@ -303,5 +322,6 @@ grant execute on function public.deep_legacy_abyss_attempt() to authenticated;
 grant execute on function public.deep_legacy_abyss_exchange(text) to authenticated;
 grant execute on function public.deep_legacy_auction_list(jsonb,bigint) to authenticated;
 grant execute on function public.deep_legacy_auction_buy(bigint) to authenticated;
+grant execute on function public.deep_legacy_claim_auction_earnings() to authenticated;
 grant execute on function public.deep_legacy_rankings() to authenticated;
 grant select on public.deep_legacy_state,public.deep_legacy_auctions to authenticated;
