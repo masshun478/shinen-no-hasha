@@ -31,7 +31,7 @@ await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route =
               const q = {
                 select() { return this; }, insert() { return Promise.resolve({ data: [], error: null }); },
                 update() { return this; }, upsert() { return Promise.resolve({ data: [], error: null }); },
-                eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [], error: null }); },
+                eq() { return this; }, gt() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [], error: null }); },
                 maybeSingle() { return Promise.resolve({ data: null, error: null }); },
                 single() { return Promise.resolve({ data: null, error: null }); }
               };
@@ -76,6 +76,11 @@ try {
   await page.waitForFunction(() => document.getElementById("deepLegacyPage")?.classList.contains("active"), null, { timeout: 5000 });
   const legacyPanels = await page.locator("#deepLegacyPage [data-panel]").count();
   if (legacyPanels !== 6) throw new Error("Deep Legacy must expose all six feature panels; found " + legacyPanels);
+  for (const tab of ["forge", "relic", "castle", "abyss", "auction", "ranking"]) {
+    await page.locator("#deepLegacyPage [data-tab='" + tab + "']").click();
+    const visiblePanels = await page.locator("#deepLegacyPage [data-panel]:visible").count();
+    if (visiblePanels !== 1) throw new Error("Deep Legacy tab did not isolate panel: " + tab + " (" + visiblePanels + ")");
+  }
   await page.locator("#gameNav button[data-page='adventurePage']").click();
   await page.waitForFunction(() => !document.getElementById("deepLegacyPage")?.classList.contains("active") && document.getElementById("adventurePage")?.classList.contains("active"), null, { timeout: 5000 });
 
