@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const url = process.env.GAME_URL || "https://mute-tree-13ba.masshun.workers.dev/?smoke=v78";
+const url = process.env.GAME_URL || "https://mute-tree-13ba.masshun.workers.dev/?smoke=v79";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
 const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
@@ -64,11 +64,21 @@ try {
     throw new Error("Game navigation did not initialize. state=" + JSON.stringify(domState) + " pageErrors=" + JSON.stringify(pageErrors) + " consoleErrors=" + JSON.stringify(consoleErrors) + " htmlStart=" + html.slice(0, 1200));
   }
   const build = await page.locator("html").getAttribute("data-game-build");
-  if (build !== "v78-20261129") throw new Error("Wrong live build: " + build);
+  if (build !== "v79-20261202") throw new Error("Wrong live build: " + build);
 
   const navLabels = await page.locator("#gameNav button").allTextContents();
   if (navLabels.some(label => /キャラクター|装備/.test(label))) throw new Error("Character/equipment navigation buttons remain: " + navLabels.join(", "));
   if (navLabels.length < 1) throw new Error("Game navigation is missing.");
+  await page.waitForSelector("#deepLegacyNav", { state: "attached", timeout: 8000 });
+  const legacyNavLabel = await page.locator("#deepLegacyNav").textContent();
+  if (!legacyNavLabel.includes("深淵の遺産")) throw new Error("Deep Legacy navigation is missing.");
+  await page.locator("#deepLegacyNav").click();
+  await page.waitForFunction(() => document.getElementById("deepLegacyPage")?.classList.contains("active"), null, { timeout: 5000 });
+  const legacyPanels = await page.locator("#deepLegacyPage [data-panel]").count();
+  if (legacyPanels !== 6) throw new Error("Deep Legacy must expose all six feature panels; found " + legacyPanels);
+  await page.locator("#gameNav button[data-page='adventurePage']").click();
+  await page.waitForFunction(() => !document.getElementById("deepLegacyPage")?.classList.contains("active") && document.getElementById("adventurePage")?.classList.contains("active"), null, { timeout: 5000 });
+
   const mergedSections = await page.evaluate(() => {
     const adventure = document.querySelector("#adventurePage");
     const logout = document.querySelector("#adventureLogoutBtn");
