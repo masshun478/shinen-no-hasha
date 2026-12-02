@@ -214,10 +214,8 @@ begin
   v_bag:=coalesce(v_char.equipment->'bag','[]'::jsonb);
   if not exists(select 1 from jsonb_array_elements(v_bag) e where e=p_item) then raise exception '出品する装備がバッグにありません'; end if;
   select coalesce(jsonb_agg(value order by ordinality),'[]'::jsonb) into v_new_bag
-    from jsonb_array_elements(v_bag) with ordinality where value<>p_item
-    union all
-    select value from jsonb_array_elements(v_bag) with ordinality
-    where value=p_item and ordinality>(select min(ordinality) from jsonb_array_elements(v_bag) with ordinality where value=p_item);
+    from jsonb_array_elements(v_bag) with ordinality
+    where ordinality <> (select min(ordinality) from jsonb_array_elements(v_bag) with ordinality where value=p_item);
   update public.characters set equipment=jsonb_set(coalesce(equipment,'{}'::jsonb),'{bag}',coalesce(v_new_bag,'[]'::jsonb),true),updated_at=now() where owner_id=v_uid;
   insert into public.deep_legacy_auctions(seller_id,item,price) values(v_uid,p_item,p_price) returning id into v_id;
   return jsonb_build_object('listing_id',v_id,'price',p_price);
