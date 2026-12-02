@@ -242,6 +242,7 @@ declare
 begin
   if v_uid is null then raise exception 'ログインしてください'; end if;
   if p_price<1000 or p_price>9000000000000000 then raise exception '出品価格は1,000 G以上にしてください'; end if;
+  if coalesce((p_item->>'nonSale')::boolean,false) then raise exception 'この装備は出品できません'; end if;
   select * into v_char from public.characters where owner_id=v_uid for update;
   if not found then raise exception 'キャラクターが見つかりません'; end if;
   v_bag:=coalesce(v_char.equipment->'bag','[]'::jsonb);
