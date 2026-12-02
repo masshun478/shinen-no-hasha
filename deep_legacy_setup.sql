@@ -322,13 +322,13 @@ $$;
 
 create or replace function public.deep_legacy_auction_rankings()
 returns table(player_name text,auction_sales bigint,auction_volume bigint)
-language sql stable security definer set search_path = public, pg_temp as $
+language sql stable security definer set search_path = public, pg_temp as $sales$
   select coalesce(p.player_name,'冒険者'),s.auction_sales,s.auction_volume
   from public.deep_legacy_state s
   left join public.profiles p on p.id=s.owner_id
   order by s.auction_volume desc,s.auction_sales desc
   limit 100
-$;
+$sales$;
 
 grant execute on function public.deep_legacy_get_state() to authenticated;
 grant execute on function public.deep_legacy_forge(text) to authenticated;
