@@ -1,0 +1,30 @@
+name: Validate Deep Legacy Worker
+on:
+  push:
+    branches: [feature/deep-legacy-endgame]
+    paths:
+      - "worker.js"
+      - "deep-legacy.js"
+      - "deep_legacy_setup.sql"
+      - ".github/workflows/validate-deep-legacy.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "worker.js"
+      - "deep-legacy.js"
+      - "deep_legacy_setup.sql"
+      - ".github/workflows/validate-deep-legacy.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check JavaScript module syntax
+        run: |
+          node --input-type=module --check < worker.js
+          node --input-type=module --check < deep-legacy.js
+      - name: Validate Cloudflare Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run
