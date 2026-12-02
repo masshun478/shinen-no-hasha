@@ -185,8 +185,9 @@ begin
     +coalesce((v_char.stats->>'maxHp')::numeric,0)/20
     +coalesce(v_char.level,1)*12
     +coalesce((v_char.stats->>'luck')::numeric,0)*2;
-  v_enemy:=v_floor*v_floor*90;
-  v_win:=v_power* (0.88+random()*0.24) >= v_enemy;
+  v_enemy:=v_floor::numeric*v_floor::numeric*90;
+  if v_floor%100=0 then v_enemy:=v_enemy*8; elsif v_floor%10=0 then v_enemy:=v_enemy*2; end if;
+  v_win:=v_power * (0.88::numeric+random()::numeric*0.24::numeric) >= v_enemy;
   v_gold:=v_char.gold::bigint-v_fee::bigint;
   if v_win then
     v_shards:=case when v_floor%100=0 then 10 when v_floor%10=0 then 3 else 1 end;
@@ -197,6 +198,38 @@ begin
   update public.characters set gold=v_gold,updated_at=now() where owner_id=v_uid;
   return jsonb_build_object('won',v_win,'floor',v_floor,'best_floor',v_state.abyss_best_floor,'fee',v_fee,'gold',v_gold,'shards',v_shards,'enemy_power',v_enemy,'player_power',v_power);
 end $$;
+
+create or replace function public.deep_legacy_abyss_exchange(p_reward text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $
+declare
+  v_uid uuid:=auth.uid();
+  v_state public.deep_legacy_state;
+  v_char public.characters;
+  v_cost integer;
+  v_item jsonb;
+begin
+  if v_uid is null then raise exception 'ログインしてください'; end if;
+  if p_reward='crown' then
+    v_cost:=100;
+    v_item:=jsonb_build_object('slot','頭','name','異界王の冠','stats',jsonb_build_object('str',2500,'def',1800,'maxHp',12000,'luck',350),'rarity','XR','weight',1,'shop',false,'nonSale',true,'source','深淵の遺産');
+  elsif p_reward='armor' then
+    v_cost:=500;
+    v_item:=jsonb_build_object('slot','身体','name','深淵王の黒鎧','stats',jsonb_build_object('def',9000,'maxHp',65000,'mp',5000),'rarity','XR','weight',1,'shop',false,'nonSale',true,'source','深淵の遺産');
+  elsif p_reward='blade' then
+    v_cost:=1000;
+    v_item:=jsonb_build_object('slot','武器','name','虚無を断つ終焉剣','stats',jsonb_build_object('str',18000,'spd',1800),'rarity','XR','weight',1,'shop',false,'nonSale',true,'source','深淵の遺産');
+  else
+    raise exception '交換報酬が不正です';
+  end if;
+  select * into v_state from public.deep_legacy_state where owner_id=v_uid for update;
+  if not found then raise exception '異界の記録がありません'; end if;
+  if v_state.abyss_shards<v_cost then raise exception '異界の欠片が足りません。必要数：%',v_cost; end if;
+  select * into v_char from public.characters where owner_id=v_uid for update;
+  if not found then raise exception 'キャラクターが見つかりません'; end if;
+  update public.deep_legacy_state set abyss_shards=abyss_shards-v_cost,updated_at=now() where owner_id=v_uid returning * into v_state;
+  update public.characters set equipment=jsonb_set(coalesce(equipment,'{}'::jsonb),'{bag}',coalesce(equipment->'bag','[]'::jsonb)||jsonb_build_array(v_item),true),updated_at=now() where owner_id=v_uid;
+  return jsonb_build_object('state',to_jsonb(v_state),'item',v_item,'cost',v_cost);
+end $;
 
 create or replace function public.deep_legacy_auction_list(p_item jsonb,p_price bigint)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
@@ -266,6 +299,7 @@ grant execute on function public.deep_legacy_forge(text) to authenticated;
 grant execute on function public.deep_legacy_relic_draw() to authenticated;
 grant execute on function public.deep_legacy_castle_upgrade(text) to authenticated;
 grant execute on function public.deep_legacy_abyss_attempt() to authenticated;
+grant execute on function public.deep_legacy_abyss_exchange(text) to authenticated;
 grant execute on function public.deep_legacy_auction_list(jsonb,bigint) to authenticated;
 grant execute on function public.deep_legacy_auction_buy(bigint) to authenticated;
 grant execute on function public.deep_legacy_rankings() to authenticated;
