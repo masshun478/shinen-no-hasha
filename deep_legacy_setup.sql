@@ -282,7 +282,7 @@ begin
 end $$;
 
 create or replace function public.deep_legacy_claim_auction_earnings()
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $claim$
 declare
   v_uid uuid:=auth.uid();
   v_state public.deep_legacy_state;
