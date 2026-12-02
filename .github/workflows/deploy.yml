@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "worker.js"
+      - "deep-legacy.js"
       - "wrangler.toml"
       - ".github/workflows/deploy.yml"
       - "scripts/**"
@@ -20,9 +21,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Validate Worker syntax
+      - name: Validate Worker and feature module syntax
         run: |
-          node -e 'const fs=require("fs"); const s=fs.readFileSync("worker.js","utf8").replace(/^export default/, "const __worker ="); new Function(s); console.log("Worker syntax OK");'
+          node --input-type=module --check < worker.js
+          node --input-type=module --check < deep-legacy.js
+          echo "Worker and Deep Legacy syntax OK"
       - name: Deploy Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -32,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          url="https://mute-tree-13ba.masshun.workers.dev/?build=v78-20261129"
+          url="https://mute-tree-13ba.masshun.workers.dev/?build=v79-20261202"
           for attempt in 1 2 3 4 5; do
             if curl --connect-timeout 10 --max-time 30 -fsS -D /tmp/worker-headers "$url" -o /tmp/worker-body; then
               break
@@ -52,5 +55,5 @@ jobs:
           npx playwright install chromium --with-deps
       - name: Run mobile browser interaction test
         env:
-          GAME_URL: https://mute-tree-13ba.masshun.workers.dev/?smoke=v75
+          GAME_URL: https://mute-tree-13ba.masshun.workers.dev/?smoke=v79
         run: node scripts/live-smoke.mjs
