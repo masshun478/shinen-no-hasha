@@ -13,6 +13,8 @@ create table if not exists public.deep_legacy_state (
   updated_at timestamptz not null default now()
 );
 
+alter table public.deep_legacy_state add column if not exists auction_earnings bigint not null default 0;
+
 create table if not exists public.deep_legacy_auctions (
   id bigint generated always as identity primary key,
   seller_id uuid not null references auth.users(id) on delete cascade,
