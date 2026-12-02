@@ -1,4 +1,5 @@
 import { deepLegacyScript } from "./deep-legacy.js";
+// Deep Legacy endgame UI is bundled into the existing authenticated game routes.
 export default { async fetch(request) {
   try {
   const requestUrl = new URL(request.url);
